@@ -1,24 +1,36 @@
 <?php
 session_start();
-error_reporting(0);
-if($_POST['clogin']){
+require_once __DIR__ . '/inc/auth.php';
 
-  $tuser=$_POST['tuser'];
-  $tpass=md5($_POST['tpass']);
+if (isset($_POST['clogin']) && !csrf_check()) {
+  echo "<script>alert('Token tidak valid. Silakan muat ulang halaman!');</script>";
+} elseif(isset($_POST['clogin'])){
+
+  $tuser=trim($_POST['tuser'] ?? '');
+  $password=$_POST['tpass'] ?? '';
 
   require_once 'config.php';
   $db=new Database();
 
-  $ada=$db->countWhere("users",[
-    'user'=>$tuser,
-    'pass'=>$tpass
-  ]);
+  $d=$db->get("users",['user'=>$tuser]);
+  $cocok=false;
 
-  if($ada>0){
-    $d=$db->get("users",['user'=>$tuser]);
+  if($d){
+    $simpan=$d['pass'];
+    if(password_verify($password,$simpan)){
+      $cocok=true;
+    }elseif(preg_match('/^[a-f0-9]{32}$/i',$simpan) && hash_equals($simpan,md5($password))){
+      // Migrasi otomatis password lama (md5) ke hash baru
+      $cocok=true;
+      $db->save('users',['pass'=>password_hash($password,PASSWORD_DEFAULT)],['id'=>$d['id']]);
+    }
+  }
+
+  if($cocok){
     $role=$d['role'];
-
+    unset($_SESSION['admin'], $_SESSION['kader']);
     $_SESSION[$role]=true;
+    $_SESSION['user_id']=$d['id'];
     header("location: ./$role");
   }else{
     echo "<script>alert('Username atau Password salah!');</script>";
@@ -38,46 +50,15 @@ if($_POST['clogin']){
   <!--begin::Head-->
   <head>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
-    <title>Login Page</title>
+    <title>HMI Komisariat Dakwah &amp; Saintek | Masuk</title>
+    <link rel="icon" href="./assets/img/dakwah.svg" type="image/svg+xml" />
 
-    <!--begin::Theme Init (prevents flash of incorrect theme on load, rgba(255, 132, 214, 0.2))-->
+    <!--begin::Theme Init-->
     <script>
-      (() => {
-        'use strict';
-        const root = document.documentElement;
-
-        // Applications with their own theming opt out of AdminLTE's color mode
-        // entirely, here as well as in the bundle.
-        if (root.getAttribute('data-lte-color-mode') === 'off') {
-          return;
-        }
-
-        const STORAGE_KEY = 'lte-theme';
-        let stored = null;
-        try {
-          stored = localStorage.getItem(STORAGE_KEY);
-        } catch {
-          // localStorage may be unavailable (private mode, sandboxed iframe).
-        }
-        // Mirror the precedence in color-mode.ts: the visitor's stored choice
-        // wins, then a theme this page declared itself, then the OS preference.
-        const authored = root.getAttribute('data-bs-theme');
-        let resolved = 'light';
-        if (stored === 'dark' || stored === 'light') {
-          resolved = stored;
-        } else if (authored === 'dark' || authored === 'light') {
-          resolved = authored;
-        } else if (globalThis.matchMedia('(prefers-color-scheme: dark)').matches) {
-          resolved = 'dark';
-        }
-        root.setAttribute('data-bs-theme', resolved);
-        root.style.colorScheme = resolved;
-        // Flag values computed here, so the bundle does not mistake them for a
-        // theme the page declared and stop following the OS preference.
-        if (resolved !== authored) {
-          root.setAttribute('data-lte-theme-resolved', '');
-        }
-      })();
+      // Tema selalu terang: card putih, tulisan hitam
+      try { localStorage.removeItem('lte-theme'); } catch {}
+      document.documentElement.setAttribute('data-bs-theme', 'light');
+      document.documentElement.style.colorScheme = 'light';
     </script>
     <!--end::Theme Init-->
 
@@ -137,20 +118,65 @@ if($_POST['clogin']){
     <!--begin::Required Plugin(AdminLTE)-->
     <link rel="stylesheet" href="./assets/css/adminlte.css" />
     <!--end::Required Plugin(AdminLTE)-->
+    <style>
+      body.bg-hmi {
+        background: linear-gradient(135deg, #ffffff 0%, #008000 100%) !important;
+      }
+      .app-content-header,
+      .app-footer {
+        background: rgba(255, 255, 255, 0.92);
+        border-radius: 0.5rem;
+        padding: 0.75rem 1rem;
+      }
+      /* Hanya dua warna: hijau #008000 dan putih */
+      .app-sidebar,
+      .app-sidebar.bg-body-secondary {
+        background: #008000 !important;
+        color: #ffffff !important;
+      }
+      .app-sidebar .brand-link,
+      .app-sidebar .brand-text,
+      .app-sidebar .nav-header,
+      .app-sidebar .nav-link,
+      .app-sidebar .nav-link p {
+        color: #ffffff !important;
+      }
+      .app-sidebar .nav-link.active { background: #ffffff !important; }
+      .app-sidebar .nav-link.active,
+      .app-sidebar .nav-link.active p { color: #008000 !important; }
+      .app-header { background: #ffffff !important; }
+      .btn-primary,
+      .btn-success,
+      .btn-warning,
+      .btn-danger {
+        background: #008000 !important;
+        border-color: #008000 !important;
+        color: #ffffff !important;
+      }
+      .text-primary,
+      .text-success,
+      .text-warning,
+      .text-danger { color: #008000 !important; }
+    </style>
   </head>
   <!--end::Head-->
   <!--begin::Body-->
-  <body class="login-page bg-body-secondary">
+  <body class="login-page bg-hmi">
     <main class="login-box">
-      <h1 class="login-logo">
-        <a href="../index2.html"><b>SIAKAD</b></a>
-      </h1>
+      <div class="login-logo text-center">
+        <a href="./index.php">
+          <img src="./assets/img/dakwah.svg" alt="Logo HMI" style="width:70px;height:auto;display:block;margin:0 auto 0.5rem">
+          <b>HMI</b><br>
+          <small class="fs-6 fw-normal">Komisariat Dakwah &amp; Saintek</small>
+        </a>
+      </div>
       <!-- /.login-logo -->
       <div class="card">
         <div class="card-body login-card-body">
           <p class="login-box-msg">Masukan Username dan Password</p>
 
           <form action="#" method="post">
+            <?php echo csrf_input(); ?>
             <label class="visually-hidden" for="loginEmail">Username</label>
             <div class="input-group mb-3">
               <input id="loginEmail" type="text" class="form-control" placeholder="Username" name="tuser"
@@ -195,11 +221,8 @@ if($_POST['clogin']){
           
           <!-- /.social-auth-links -->
 
-          <p class="mb-1">
-            <a href="forgot-password.html">Lupa Password</a>
-          </p>
-          <p class="mb-0">
-            <a href="register.html" class="text-center"> Mendaftar baru </a>
+          <p class="mb-0 text-center text-body-secondary" style="font-size:.85rem">
+            HMI Komisariat Dakwah &amp; Saintek
           </p>
         </div>
         <!-- /.login-card-body -->

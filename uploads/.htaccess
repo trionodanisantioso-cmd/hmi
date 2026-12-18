@@ -1,0 +1,6 @@
+# Keamanan folder upload: tidak boleh mengeksekusi file apa pun
+Options -ExecCGI -Indexes
+AddType text/plain .php .php3 .php4 .php5 .php7 .phtml .phar .exe .sh .bat .cmd .js .jsp .asp .aspx .cgi .pl .py .rb
+<FilesMatch "\.(php|php3|php4|php5|php7|phtml|phar|exe|sh|bat|cmd|js|jsp|asp|aspx|cgi|pl|py|rb)$">
+    ForceType text/plain
+</FilesMatch>
