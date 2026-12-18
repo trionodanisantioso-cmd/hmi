@@ -40,6 +40,9 @@ if (is_login()) {
         }
         .app-wrapper { padding-left: 250px; }
       }
+      body.sidebar-collapse .app-wrapper { padding-left: 0 !important; }
+      body.sidebar-collapse .app-sidebar { margin-left: -250px !important; }
+      .app-wrapper { transition: none; }
       body.bg-hmi { background: linear-gradient(135deg, #ffffff 0%, #008000 100%) !important; }
       .app-content-header,
       .app-footer { background: rgba(255, 255, 255, 0.92); border-radius: 0.5rem; padding: 0.75rem 1rem; }
